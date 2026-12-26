@@ -60,7 +60,12 @@ export interface HostArityCall {
    * with the name because the crossing back is decided by it -- see
    * `hostResultText`.
    */
-  readonly result: { readonly name: string; readonly representation: Representation } | null
+  readonly result: {
+    readonly name: string
+    readonly representation: Representation
+    /** A certified call-site conversion for a dynamic host result, when one is published. */
+    readonly render?: (text: string, spelling: HostCallSpelling) => string
+  } | null
 }
 
 /**
@@ -252,7 +257,7 @@ const callLines = (call: HostArityCall, passed: readonly HostCallArgument[], ind
       call.spelling,
       passed.map((argument) => hostArgumentText(argument.representation, argument.text, call.spelling.arrayArguments))
     )
-    const bound = call.result === null ? null : hostResultText(call.result.representation, text, call.spelling)
+    const bound = call.result === null ? null : call.result.render?.(text, call.spelling) ?? hostResultText(call.result.representation, text, call.spelling)
     return [`${indent}${call.result === null ? `${text};` : `${call.result.name} = ${bound};`}`]
   }
   // Bound once, then branched on: the argument's text is an expression, and
