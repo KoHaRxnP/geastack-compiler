@@ -79,6 +79,51 @@ test('a dynamic host result adopts a Promise arm inside an optional mixed union'
 })
 
 
+test('a dynamic host result adopts a Promise arm after excluding undefined', () => {
+  const result = compile({
+    rootFileNames: [entry, hostDeclaration],
+    projectFileName: null,
+    sourceOverlay: new Map([
+      [hostDeclaration, 'interface PromiseProvider { load(): Promise<{ value: number }> | undefined } declare var provider: PromiseProvider'],
+      [
+        entry,
+        'export {}; async function run() { const pending = provider.load(); if (pending === undefined) return; const result = await pending; result.value = 3; } void run();'
+      ]
+    ]),
+    plugins: [plugin]
+  })
+
+  assert.ok(result.certificate, JSON.stringify([result.diagnostics.diagnostics, result.refusals, result.emissionRefusals, result.loweringBlockers]))
+  assert.deepEqual(result.loweringBlockers, [])
+  assert.deepEqual(result.emissionRefusals, [])
+  assert.ok(result.source)
+  assert.match(result.source, /hostPromiseFromDynamic/)
+  assert.match(result.source, /makeDocumentViewWithOrigin/)
+})
+
+test('a dynamic host result adopts a Promise arm beside a primitive union arm', () => {
+  const result = compile({
+    rootFileNames: [entry, hostDeclaration],
+    projectFileName: null,
+    sourceOverlay: new Map([
+      [hostDeclaration, 'interface PromiseProvider { load(): Promise<{ value: number }> | boolean } declare var provider: PromiseProvider'],
+      [
+        entry,
+        'export {}; async function run() { const pending = provider.load(); if (typeof pending === "boolean") return; const result = await pending; result.value = 4; } void run();'
+      ]
+    ]),
+    plugins: [plugin]
+  })
+
+  assert.ok(result.certificate, JSON.stringify([result.diagnostics.diagnostics, result.refusals, result.emissionRefusals, result.loweringBlockers]))
+  assert.deepEqual(result.loweringBlockers, [])
+  assert.deepEqual(result.emissionRefusals, [])
+  assert.ok(result.source)
+  assert.match(result.source, /hostPromiseFromDynamic/)
+  assert.match(result.source, /makeDocumentViewWithOrigin/)
+})
+
+
 const namespacePlugin: CompilerPlugin = {
   name: 'dynamic-host-promise-namespace-result-test',
   instantiate: () => ({
