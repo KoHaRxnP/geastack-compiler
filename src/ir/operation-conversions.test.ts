@@ -868,13 +868,10 @@ test('a dynamic host Promise result publishes its call-result conversion', () =>
 
 test('a dynamic host namespace function result publishes its call-result conversion', () => {
   const native: Representation = {
-    kind: 'native-handle',
-    protocol: 'TestPromiseNamespace',
-    version: 1,
-    native: 'test::PromiseNamespace',
-    bases: [],
-    call: null,
-    construct: null
+    kind: 'native-record-ref',
+    shapeId: 'test-promise-namespace',
+    ownership: 'owned',
+    native: 'test::PromiseNamespace'
   }
   const promise: Representation = { kind: 'promise', value: number }
   const callable: Representation = {
@@ -912,7 +909,13 @@ test('a dynamic host namespace function result publishes its call-result convers
     false,
     undefined,
     (value) => (value === 'host-promise-namespace-callee' ? read : null),
-    undefined,
+    {
+      hostNamespaceCensus: {
+        functionReads: new Map([
+          ['host-promise-namespace-callee', { kind: 'path', text: 'test::load', result: 'dynamic' }]
+        ])
+      }
+    } as never,
     undefined,
     hosts as never
   )
