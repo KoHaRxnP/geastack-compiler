@@ -1326,7 +1326,7 @@ export const emitCall = (ctx: EmitContext, lines: string[], operation: CallOpera
     const converted =
       dynamicHostResult && carriesPromiseResult(operation.result.representation)
         ? operationConversionText(
-            ctx,
+            { ...ctx, hostPromiseResult: true },
             operation,
             'call-result',
             { kind: 'dynamic', reason: 'declared-any-never-narrowed' },
@@ -1704,7 +1704,7 @@ export const emitCall = (ctx: EmitContext, lines: string[], operation: CallOpera
       hostFunction.result === 'dynamic' && hostResultRepresentation !== undefined && carriesPromiseResult(hostResultRepresentation)
         ? (text: string): string => {
             const converted = operationConversionText(
-              ctx,
+              { ...ctx, hostPromiseResult: true },
               operation,
               'call-result',
               { kind: 'dynamic', reason: 'declared-any-never-narrowed' },
