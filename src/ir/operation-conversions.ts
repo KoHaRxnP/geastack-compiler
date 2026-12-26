@@ -41,7 +41,7 @@ import { nativePrototypeConversionInputsOf } from './native-prototype-conversion
 import { virtualDispatchFor } from '../projection/dispatch.js'
 import { hostComputedCallbackGettersOf, hostTemplateConversionInputsOf, hostUnionGettersOf } from './host-template-conversions.js'
 import { nativeConstructorGetInputsOf } from './native-constructor-reads.js'
-import type { HostSpellings } from '../targets/cpp/host/host-members.js'
+import { hostMemberOf, type HostSpellings } from '../targets/cpp/host/host-members.js'
 import { propertyReadConversionInputsOf } from './property-read-conversions.js'
 import { nativeCallableArgumentEntryOf, type NativeCallableEntryProof } from './native-callable-argument.js'
 import { nativeDataPropertyOf } from '../representation/native-data-properties.js'
@@ -376,6 +376,21 @@ export const operationConversionInputsOf = (
     if (definitionOf)
       for (const conversion of hostPromiseConversionInputsOf(operation, definitionOf))
         add(conversion.role, conversion.source, conversion.target)
+    // A host method's C++ signature may return a boxed Value even though the
+    // TypeScript declaration publishes Promise<T>. Publish that exact
+    // boundary conversion so the emitter uses the certified dynamic-wrapper
+    // recipe (including live record views) rather than a context-free unbox.
+    const hostResultBinding = read?.kind === 'get' ? read.hostMethod : hostAlias
+    const hostResultMember =
+      hostResultBinding === undefined || hosts === undefined
+        ? undefined
+        : hostMemberOf(hosts.members, hostResultBinding.protocol, hostResultBinding.member)
+    if (
+      hostResultMember?.kind === 'method' &&
+      hostResultMember.result === 'dynamic' &&
+      operation.result?.representation.kind === 'promise'
+    )
+      add('call-result', dynamic, operation.result.representation)
     if (
       operation.callee.representation.kind === 'dynamic' &&
       prototypeClaims === null &&
