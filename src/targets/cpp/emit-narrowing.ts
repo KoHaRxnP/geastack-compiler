@@ -6108,6 +6108,7 @@ const dynamicWrapperTextAt = (ctx: ConversionSite, plan: DynamicWrapperPlan, nod
         `return value.tag() == gea::Value::Tag::${tag} && ` +
         `gea::detail::unboxValue<${type}>(value, gea::Value::Tag::${tag}, "a union discriminator") == ${literal}; }(${text}, ${tagCondition}))`
     } else if (
+      entry.classifier.id === 'gea::Value::hostPromiseObject' ||
       entry.classifier.id === 'gea::Value::tag' ||
       entry.classifier.id === 'gea::Value::tagAnyOf' ||
       entry.classifier.id === 'gea::Value::payloadType' ||
