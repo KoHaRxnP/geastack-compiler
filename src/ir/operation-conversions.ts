@@ -39,9 +39,9 @@ import { hostPromiseConversionInputsOf } from './host-promise-conversions.js'
 import { nativePrototypeCallClaimsOf } from './native-prototype-calls.js'
 import { nativePrototypeConversionInputsOf } from './native-prototype-conversions.js'
 import { virtualDispatchFor } from '../projection/dispatch.js'
-import { hostComputedCallbackGettersOf, hostTemplateConversionInputsOf, hostUnionGettersOf } from './host-template-conversions.js'
+import { hostComputedCallbackGettersOf, hostTemplateConversionInputsOf, hostTemplateMemberOf, hostUnionGettersOf } from './host-template-conversions.js'
 import { nativeConstructorGetInputsOf } from './native-constructor-reads.js'
-import type { HostSpellings } from '../targets/cpp/host/host-members.js'
+import { hostMemberOf, type HostSpellings } from '../targets/cpp/host/host-members.js'
 import { propertyReadConversionInputsOf } from './property-read-conversions.js'
 import { nativeCallableArgumentEntryOf, type NativeCallableEntryProof } from './native-callable-argument.js'
 import { nativeDataPropertyOf } from '../representation/native-data-properties.js'
@@ -91,6 +91,11 @@ export interface OperationConversion extends OperationConversionInput {
 }
 
 const dynamic: Representation = { kind: 'dynamic', reason: 'declared-any-never-narrowed' }
+
+const carriesPromiseResult = (value: Representation): boolean =>
+  value.kind === 'promise' ||
+  (value.kind === 'optional' && carriesPromiseResult(value.payload)) ||
+  (value.kind === 'tagged-union' && value.arms.some((arm) => carriesPromiseResult(arm.value)))
 
 const leavesOf = (value: Representation): readonly Representation[] =>
   value.kind === 'optional'
@@ -146,7 +151,7 @@ export const operationConversionInputsOf = (
   definitionOf?: (value: IrValueId) => IrOperation | null,
   body?: IrBody,
   virtualFrames?: ReadonlyMap<string, CallableAbi>,
-  hosts?: Pick<HostSpellings, 'members'>,
+  hosts?: Pick<HostSpellings, 'members' | 'namespaces'>,
   wellKnownSymbols?: ReadonlyMap<DeclarationId, string>,
   hostMethodAliases?: ReadonlyMap<DeclarationId, HostMethodAlias>
 ): readonly OperationConversionInput[] => {
@@ -376,6 +381,28 @@ export const operationConversionInputsOf = (
     if (definitionOf)
       for (const conversion of hostPromiseConversionInputsOf(operation, definitionOf))
         add(conversion.role, conversion.source, conversion.target)
+    // A host method's C++ signature may return a boxed Value even though the
+    // TypeScript declaration publishes Promise<T>. Publish that exact
+    // boundary conversion so the emitter uses the certified dynamic-wrapper
+    // recipe (including live record views) rather than a context-free unbox.
+    const hostResultBinding = definitionOf === undefined ? null : hostTemplateMemberOf(operation, definitionOf, hostMethodAliases)
+    const hostResultMember =
+      hostResultBinding === null || hosts === undefined
+        ? undefined
+        : hostMemberOf(hosts.members, hostResultBinding.protocol, hostResultBinding.member)
+    const hostNamespaceMethod = (() => {
+      if (read?.kind !== 'get' || hosts === undefined || read.receiver.representation.kind !== 'native-handle') return undefined
+      const key = definitionOf?.(read.key.value)
+      const member = key?.kind === 'constant' && key.literal === 'string' ? key.text : null
+      if (member === null) return undefined
+      const receiver = read.receiver.representation
+      return hosts.namespaces.methods.get(`${receiver.protocol}.${member}`) ??
+        (receiver.native === null ? undefined : hosts.namespaces.methods.get(`${receiver.native}.${member}`))
+    })()
+    const dynamicHostResult =
+      (hostResultMember?.kind === 'method' && hostResultMember.result === 'dynamic') || hostNamespaceMethod?.result === 'dynamic'
+    if (dynamicHostResult && operation.result && carriesPromiseResult(operation.result.representation))
+      add('call-result', dynamic, operation.result.representation)
     if (
       operation.callee.representation.kind === 'dynamic' &&
       prototypeClaims === null &&
