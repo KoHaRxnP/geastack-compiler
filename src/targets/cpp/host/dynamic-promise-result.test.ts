@@ -118,7 +118,7 @@ test('a dynamic host member Promise<void> result requires an actual promise or t
   assert.deepEqual(result.loweringBlockers, [])
   assert.deepEqual(result.emissionRefusals, [])
   assert.ok(result.source)
-  assert.match(result.source, /hostPromiseFromDynamic\\(/)
+  assert.ok(result.source.includes('hostPromiseFromDynamic('))
 })
 
 test('a dynamic host namespace Promise<void> result requires an actual promise or thenable', () => {
@@ -136,5 +136,5 @@ test('a dynamic host namespace Promise<void> result requires an actual promise o
   assert.deepEqual(result.loweringBlockers, [])
   assert.deepEqual(result.emissionRefusals, [])
   assert.ok(result.source)
-  assert.match(result.source, /hostPromiseFromDynamic\\(/)
+  assert.ok(result.source.includes('hostPromiseFromDynamic('))
 })
