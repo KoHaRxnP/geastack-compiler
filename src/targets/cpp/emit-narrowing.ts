@@ -6037,7 +6037,7 @@ const dynamicWrapperTextAt = (ctx: ConversionSite, plan: DynamicWrapperPlan, nod
     if (payload === null) return null
     const helper = ctx.hostPromiseResult ? 'hostPromiseFromDynamic' : 'promiseFromDynamic'
     return plan.target.value.kind === 'void'
-      ? `gea::detail::${helper}<void>(${text})`
+      ? `gea::detail::${helper === 'hostPromiseFromDynamic' ? helper : `${helper}<void>`}(${text})`
       : `gea::detail::${helper}<${cppTypeOf(plan.target.value)}>(${text}, [](const gea::Value& gea_settled) { return ${payload}; })`
   }
   const test = (discriminant: BoxDiscriminant): string => {
