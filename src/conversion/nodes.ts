@@ -809,8 +809,12 @@ export const createConversionNodes = (input: ConversionCensusInput): ConversionC
       (value.kind === 'optional' && carriesPromise(value.payload)) ||
       (value.kind === 'tagged-union' && value.arms.some((arm) => carriesPromise(arm.value)))
     if (source.kind !== 'dynamic' || !carriesPromise(target)) return null
-    const installed = input.registry.widening(source, target)
-    if (installed === null || installed === undefined) return null
+    // Re-derive the pre-wrapper capability: nodeFor may already have
+    // installed the ordinary (exact-Promise) wrapper for this same pair.
+    const installed = capabilityOf(source, target, representationKey(source), representationKey(target))
+    if (installed.kind === 'never' || installed.kind === 'identity' || installed.kind === 'sum') {
+      if (installed.kind !== 'sum') return null
+    }
     const plan = dynamicWrapperPlanOf(source, target, installed, nodeFor, nodeById, true, hostPromiseResultFor)
     if (plan === null) return null
     const materializer: MaterializerContract = {
