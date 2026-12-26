@@ -824,7 +824,7 @@ test('a dynamic host Promise result publishes its call-result conversion', () =>
     call: null,
     construct: null
   }
-  const promise: Representation = { kind: 'promise', value: number }
+  const promise: Representation = { kind: 'optional', payload: { kind: 'promise', value: number }, absence: 'null' }
   const callable: Representation = {
     kind: 'function-value-dispatch',
     abi: { receiver: native, parameters: [], restFrom: null, result: promise }
