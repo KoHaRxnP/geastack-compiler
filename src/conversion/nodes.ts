@@ -106,7 +106,7 @@ export interface ConversionCensus {
   readonly nativeBufferMethodFor: (source: Representation, target: Representation) => ConversionNode | null
   readonly nodeFor: (source: Representation, target: Representation) => ConversionNode
   /** A host declaration's Promise-bearing dynamic result, with thenable-aware union selection. */
-  readonly hostPromiseResultFor: (source: Representation, target: Representation) => ConversionNode | null
+  readonly hostPromiseResultFor: (source: Representation, target: Representation) => ConversionNode
   /**
    * The node for an abstract operation over a source: `ToNumber` lands on
    * `scalar(number)`, `ToString` on `string`. Not `nodeFor(source, number)`,
@@ -803,18 +803,29 @@ export const createConversionNodes = (input: ConversionCensusInput): ConversionC
     contextual.set(id, node)
     return node
   }
-  const hostPromiseResultFor = (source: Representation, target: Representation): ConversionNode | null => {
+  const hostPromiseResultFor = (source: Representation, target: Representation): ConversionNode => {
+    const id = `${conversionNodeIdOf(source, target)}#host-promise-result`
+    const refuse = (reason: string): ConversionNode => {
+      const remembered = contextual.get(id)
+      if (remembered !== undefined) return remembered
+      const node: ConversionNode = { id, source, target, capability: { kind: 'never', reason } }
+      contextual.set(id, node)
+      return node
+    }
     const carriesPromise = (value: Representation): boolean =>
       value.kind === 'promise' ||
       (value.kind === 'optional' && carriesPromise(value.payload)) ||
       (value.kind === 'tagged-union' && value.arms.some((arm) => carriesPromise(arm.value)))
-    if (source.kind !== 'dynamic' || !carriesPromise(target)) return null
+    if (source.kind !== 'dynamic' || !carriesPromise(target))
+      return refuse('a host Promise result must be a dynamic source and a Promise-bearing destination')
     // Re-derive the pre-wrapper capability: nodeFor may already have
     // installed the ordinary (exact-Promise) wrapper for this same pair.
     const installed = capabilityOf(source, target, representationKey(source), representationKey(target))
-    if (installed.kind === 'never' || installed.kind === 'identity') return null
+    if (installed.kind === 'never' || installed.kind === 'identity')
+      return refuse('the host Promise result has no base conversion capability')
     const plan = dynamicWrapperPlanOf(source, target, installed, nodeFor, nodeById, true, hostPromiseResultFor)
-    if (plan === null) return null
+    if (plan === null)
+      return refuse('the host Promise result has no unambiguous thenable-aware conversion plan')
     const materializer: MaterializerContract = {
       id: 'dynamic-wrapper',
       domain: `dynamic-wrapper:${representationKey(target)}`,
