@@ -813,7 +813,6 @@ test('an asserted record enters a class-or-primitive slot only through its view 
   assert.equal(census.assertedViewFor(record, sum(number, string)), null)
 })
 
-
 test('a dynamic host Promise result publishes its call-result conversion', () => {
   const native: Representation = {
     kind: 'native-handle',
@@ -864,7 +863,6 @@ test('a dynamic host Promise result publishes its call-result conversion', () =>
   )
   assert.deepEqual(inputs, [{ role: 'call-result', source: dynamic, target: promise }])
 })
-
 
 test('a dynamic host namespace function result publishes its call-result conversion', () => {
   const native: Representation = {
