@@ -155,6 +155,13 @@ const cases = [
     expected: 4
   },
   {
+    name: 'host-member-thenable-union',
+    plugin: memberPlugin,
+    declarationText: 'interface PromiseProvider { loadThenable(): Promise<{ value: number }> | string | null } declare var provider: PromiseProvider',
+    entryText: 'const pending = provider.loadThenable(); if (pending === null || typeof pending === "string") throw new Error("unexpected host result"); const result = await pending; result.value = 5;',
+    expected: 5
+  },
+  {
     name: 'host-member-void',
     plugin: memberPlugin,
     declarationText: 'interface PromiseProvider { loadVoid(): Promise<void> } declare var provider: PromiseProvider',
