@@ -92,14 +92,14 @@ const cases = [
     name: 'host-member',
     plugin: memberPlugin,
     declarationText: 'interface PromiseProvider { load(): Promise<{ value: number }> } declare var provider: PromiseProvider',
-    entryText: 'export {}; async function run() { const result = await provider.load(); result.value = 2; } void run();',
+    entryText: 'const result = await provider.load(); result.value = 2;',
     expected: 2
   },
   {
     name: 'host-namespace',
     plugin: namespacePlugin,
     declarationText: 'declare namespace HostPromise { function load(): Promise<{ value: number }> }',
-    entryText: 'export {}; async function run() { const result = await HostPromise.load(); result.value = 3; } void run();',
+    entryText: 'const result = await HostPromise.load(); result.value = 3;',
     expected: 3
   }
 ]
