@@ -36,6 +36,12 @@ const header = [
   'template <typename Receiver>',
   'inline gea::Value load(Receiver&&) { return makePromiseResult(1.0); }',
   'inline gea::Value loadNamespace() { return makePromiseResult(1.0); }',
+  'inline gea::Value makeVoidPromise() {',
+  '  gea::Promise<void> promise = gea::Promise<void>::settled_value();',
+  '  return gea::Value::box(gea::Value::Tag::Object, promise);',
+  '}',
+  'template <typename Receiver>',
+  'inline gea::Value loadVoid(Receiver&&) { return makeVoidPromise(); }',
   '}  // namespace test',
   ''
 ].join('\n')
@@ -156,5 +162,5 @@ for (const item of cases) {
     { stdio: 'inherit', env: { ...process.env, TMPDIR: output } }
   )
   execFileSync(binary, [], { stdio: 'inherit', env: { ...process.env, UBSAN_OPTIONS: 'halt_on_error=1' } })
-  console.log(item.name + ': generated C++ adopted the host promise and mutated the original record')
+  console.log(item.expected === null\n    ? item.name + ': generated C++ adopted and awaited the host Promise<void>'\n    : item.name + ': generated C++ adopted the host promise and mutated the original record')
 }
