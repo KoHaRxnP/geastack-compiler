@@ -213,7 +213,7 @@ export const publishConversionRecipes = (input: PublishConversionRecipesInput): 
         hostDynamicArguments,
         input.abis,
         (value) => definitions.get(value) ?? null,
-        body,
+        { ...body, hostNamespaceCensus },
         virtualFrames,
         input.hosts,
         input.wellKnownSymbols,
