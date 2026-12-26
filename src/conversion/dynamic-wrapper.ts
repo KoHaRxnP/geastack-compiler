@@ -54,7 +54,8 @@ export const dynamicWrapperPlanOf = (
   target: Representation,
   installed: ConversionCapability,
   nodeFor: (source: Representation, target: Representation) => ConversionNode,
-  resolve: ConversionNodeResolver
+  resolve: ConversionNodeResolver,
+  hostPromiseResult = false
 ): DynamicWrapperPlan | null => {
   if (source.kind !== 'dynamic' || source.reason === 'untyped-callable') return null
   const read = (value: Representation): ConversionNode | null => {
@@ -86,15 +87,20 @@ export const dynamicWrapperPlanOf = (
   for (const arm of installed.arms) {
     const index = target.arms.findIndex((value) => value.tag === arm.tag)
     if (index < 0 || arms.some((value) => value.index === index)) return null
-    const conversion = read(target.arms[index]!.value)
+    const armValue = target.arms[index]!.value
+    const conversion = read(armValue)
     if (conversion === null) return null
-    const classifier =
-      conversion.capability.kind === 'atom' && conversion.capability.materializer.nativeArrayView
+    // A host declaration returning Promise<T> may actually return any
+    // ECMAScript thenable. Its then property is deliberately not inspected
+    // by this pure classifier; hostPromiseFromDynamic performs the one
+    // observable adoption attempt after this arm has been selected.
+    const classifier = hostPromiseResult && armValue.kind === 'promise'
+      ? { id: 'gea::Value::hostPromiseObject', domain: 'host-promise-object' }
+      : conversion.capability.kind === 'atom' && conversion.capability.materializer.nativeArrayView
         ? conversion.capability.classifier
         : arm.classifier
     const byElements = arrayArms > 1 && arrayViewArm(conversion)
     if (arms.some((entry) => !(byElements && entry.byElements) && classifierDomainsOverlap(entry.classifier, classifier))) return null
-    const armValue = target.arms[index]!.value
     // A literal-discriminated arm already classifies any object by its own
     // discriminant; only an exact-payload classifier needs the shape fallback.
     const byShape =
