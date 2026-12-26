@@ -812,9 +812,7 @@ export const createConversionNodes = (input: ConversionCensusInput): ConversionC
     // Re-derive the pre-wrapper capability: nodeFor may already have
     // installed the ordinary (exact-Promise) wrapper for this same pair.
     const installed = capabilityOf(source, target, representationKey(source), representationKey(target))
-    if (installed.kind === 'never' || installed.kind === 'identity' || installed.kind === 'sum') {
-      if (installed.kind !== 'sum') return null
-    }
+    if (installed.kind === 'never' || installed.kind === 'identity') return null
     const plan = dynamicWrapperPlanOf(source, target, installed, nodeFor, nodeById, true, hostPromiseResultFor)
     if (plan === null) return null
     const materializer: MaterializerContract = {
