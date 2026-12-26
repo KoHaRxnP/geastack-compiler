@@ -171,7 +171,8 @@ test('host Promise union arms classify object and function thenables without rea
       { tag: 'record', value: record, semanticType: 'record' as never, runtimeDiscriminator: { kind: 'carrier' } }
     ]
   }
-  assert.equal(census.hostPromiseResultFor(dynamic, ambiguous), null)
+  const refused = census.hostPromiseResultFor(dynamic, ambiguous)
+  assert.equal(refused.capability.kind, 'never')
 })
 
 test('host Promise adoption propagates through an optional mixed union result', () => {
