@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Representation } from '../../../representation/model.js'
-import { hostArgumentText } from './emit-host-arity.js'
+import { hostArgumentText, hostArityCallLines } from './emit-host-arity.js'
 
 const textField: Representation = {
   kind: 'native-handle',
@@ -23,4 +23,19 @@ test('a native handle held behind an absence reaches a host template as its chec
 
 test('a present native handle reaches a host template untouched', () => {
   assert.equal(hostArgumentText(textField, 'editorDate'), 'editorDate')
+})
+
+
+test('a certified host result renderer takes precedence over the context-free unbox', () => {
+  const rendered = hostArityCallLines({
+    spelling: { kind: 'path', text: 'test::load', result: 'dynamic' },
+    fixed: [],
+    optionals: [],
+    result: {
+      name: 'result',
+      representation: { kind: 'promise', value: { kind: 'scalar', domain: 'number' } },
+      render: (text) => \`certified_adoption(\${text})\`
+    }
+  })
+  assert.deepEqual(rendered, ['result = certified_adoption(test::load());'])
 })
