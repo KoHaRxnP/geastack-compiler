@@ -142,6 +142,60 @@ test('an optional promise owns only its declared absence and retains the canonic
   assert.equal(dynamicWrapperPlanMatches(plan, dynamic, promise, census.nodeById), false)
 })
 
+test('host Promise union arms classify object and function thenables without reading then', () => {
+  const census = censusOf()
+  const promise: Representation = { kind: 'promise', value: record }
+  const target: Representation = {
+    kind: 'tagged-union',
+    arms: [
+      { tag: 'promise', value: promise, semanticType: 'promise' as never, runtimeDiscriminator: { kind: 'carrier' } },
+      { tag: 'string', value: { kind: 'string' }, semanticType: 'string' as never, runtimeDiscriminator: { kind: 'carrier' } }
+    ]
+  }
+  const node = census.hostPromiseResultFor(dynamic, target)
+  assert.ok(node)
+  assert.ok(node.capability.kind === 'static')
+  const plan = node.capability.materializer.dynamicWrapper
+  assert.ok(plan?.kind === 'union')
+  assert.equal(plan.arms[0]?.classifier.id, 'gea::Value::hostPromiseObject')
+  const site = { ...siteOf(census, node), hostPromiseResult: true }
+  const emitted = recipeText(site, node, 'readHostResult()')!
+  assert.match(emitted, /Tag::Object \\|\\| .*Tag::Function/)
+  assert.match(emitted, /hostPromiseFromDynamic/)
+  assert.equal(emitted.includes('getProperty("then")'), false)
+
+  const ambiguous: Representation = {
+    kind: 'tagged-union',
+    arms: [
+      target.arms[0]!,
+      { tag: 'record', value: record, semanticType: 'record' as never, runtimeDiscriminator: { kind: 'carrier' } }
+    ]
+  }
+  assert.equal(census.hostPromiseResultFor(dynamic, ambiguous), null)
+})
+
+test('host Promise adoption propagates through an optional mixed union result', () => {
+  const census = censusOf()
+  const promise: Representation = { kind: 'promise', value: record }
+  const union: Representation = {
+    kind: 'tagged-union',
+    arms: [
+      { tag: 'promise', value: promise, semanticType: 'promise' as never, runtimeDiscriminator: { kind: 'carrier' } },
+      { tag: 'string', value: { kind: 'string' }, semanticType: 'string' as never, runtimeDiscriminator: { kind: 'carrier' } }
+    ]
+  }
+  const target: Representation = { kind: 'optional', payload: union, absence: 'null' }
+  const node = census.hostPromiseResultFor(dynamic, target)
+  assert.ok(node)
+  assert.ok(node.capability.kind === 'static')
+  const plan = node.capability.materializer.dynamicWrapper
+  assert.ok(plan?.kind === 'optional')
+  assert.equal(plan.payload, census.hostPromiseResultFor(dynamic, union))
+  const emitted = recipeText({ ...siteOf(census, node), hostPromiseResult: true }, node, 'readOptionalHostResult()')!
+  assert.match(emitted, /hostPromiseFromDynamic/)
+  assert.match(emitted, /Tag::Null/)
+})
+
 test('a discriminated dynamic union selects installed classifiers then runs each exact native field reader', () => {
   const census = censusOf()
   const table = createStructuralTypeTable()
