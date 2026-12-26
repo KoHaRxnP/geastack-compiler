@@ -393,8 +393,7 @@ export const operationConversionInputsOf = (
     // Namespace calls are resolved by the body's namespace census, not by
     // the receiver carrier: a namespace root is represented as a native record
     // reference and its source path is intentionally erased from that carrier.
-    const hostNamespaceFunction =
-      read?.kind === 'get' ? body?.hostNamespaceCensus?.functionReads.get(read.result.id) : undefined
+    const hostNamespaceFunction = body?.hostNamespaceCensus?.functionReads.get(operation.callee.value)
     const dynamicHostResult =
       (hostResultMember?.kind === 'method' && hostResultMember.result === 'dynamic') ||
       hostNamespaceFunction?.result === 'dynamic'
