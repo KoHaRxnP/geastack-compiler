@@ -5737,6 +5737,8 @@ export interface ConversionSite {
   readonly abiOfCallable?: EmitContext['abiOfCallable']
   /** A scope-aware read of the method body's native lexical environment. */
   readonly methodEnvironment?: (callable: FunctionId, what: string) => string
+  /** Host declarations returning Promise require a real promise/thenable, unlike async return adoption. */
+  readonly hostPromiseResult?: boolean
 }
 
 export const alignedValueText = (
@@ -6032,9 +6034,11 @@ const dynamicWrapperTextAt = (ctx: ConversionSite, plan: DynamicWrapperPlan, nod
   }
   if (plan.kind === 'promise') {
     const payload = recipeText(ctx, plan.payload, 'gea_settled')
-    return payload === null
-      ? null
-      : `gea::detail::promiseFromDynamic<${cppTypeOf(plan.target.value)}>(${text}, [](const gea::Value& gea_settled) { return ${payload}; })`
+    if (payload === null) return null
+    const helper = ctx.hostPromiseResult ? 'hostPromiseFromDynamic' : 'promiseFromDynamic'
+    return plan.target.value.kind === 'void'
+      ? `gea::detail::${helper}<void>(${text})`
+      : `gea::detail::${helper}<${cppTypeOf(plan.target.value)}>(${text}, [](const gea::Value& gea_settled) { return ${payload}; })`
   }
   const test = (discriminant: BoxDiscriminant): string => {
     if (discriminant.callableMembers !== null) {
