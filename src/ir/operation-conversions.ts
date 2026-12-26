@@ -630,7 +630,7 @@ const conversionNodeOf = (
   input.nativeCallableEntry
     ? (conversions.nativeMethodFor(input.source, input.target) ?? conversions.nodeFor(input.source, input.target))
     : input.role === 'host-promise-result'
-      ? (conversions.hostPromiseResultFor(input.source, input.target) ?? conversions.nodeFor(input.source, input.target))
+      ? conversions.hostPromiseResultFor(input.source, input.target)
       : input.role === 'native-base-view'
         ? (conversions.nativeBaseViewFor(input.source, input.target) ?? conversions.nodeFor(input.source, input.target))
       : input.role === 'field-read'
