@@ -864,3 +864,57 @@ test('a dynamic host Promise result publishes its call-result conversion', () =>
   )
   assert.deepEqual(inputs, [{ role: 'call-result', source: dynamic, target: promise }])
 })
+
+
+test('a dynamic host namespace function result publishes its call-result conversion', () => {
+  const native: Representation = {
+    kind: 'native-handle',
+    protocol: 'TestPromiseNamespace',
+    version: 1,
+    native: 'test::PromiseNamespace',
+    bases: [],
+    call: null,
+    construct: null
+  }
+  const promise: Representation = { kind: 'promise', value: number }
+  const callable: Representation = {
+    kind: 'function-value-dispatch',
+    abi: { receiver: null, parameters: [], restFrom: null, result: promise }
+  }
+  const read: IrOperation = {
+    kind: 'get',
+    lineage: 'host-promise-namespace-read' as never,
+    receiver: operand(native),
+    key: operand(string),
+    result: { id: 'host-promise-namespace-callee' as never, representation: callable }
+  }
+  const operation: CallOperation = {
+    kind: 'call',
+    lineage: 'host-promise-namespace-call' as never,
+    callee: { value: 'host-promise-namespace-callee' as never, representation: callable },
+    receiver: null,
+    arguments: [],
+    result: { id: 'host-promise-namespace-result' as never, representation: promise }
+  }
+  const hosts = {
+    members: new Map(),
+    namespaces: {
+      methods: new Map([
+        ['TestPromiseNamespace.load', { kind: 'path', text: 'test::load', result: 'dynamic' }]
+      ])
+    }
+  }
+  const inputs = operationConversionInputsOf(
+    operation,
+    null,
+    deriver,
+    new Map(),
+    false,
+    undefined,
+    (value) => (value === 'host-promise-namespace-callee' ? read : null),
+    undefined,
+    undefined,
+    hosts as never
+  )
+  assert.deepEqual(inputs, [{ role: 'call-result', source: dynamic, target: promise }])
+})
