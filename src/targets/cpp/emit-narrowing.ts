@@ -6033,11 +6033,14 @@ const dynamicWrapperTextAt = (ctx: ConversionSite, plan: DynamicWrapperPlan, nod
     return `(${text}.tag() == gea::Value::Tag::${absentTag} ? ${targetType}() : ${targetType}(${payload}))`
   }
   if (plan.kind === 'promise') {
-    const payload = recipeText(ctx, plan.payload, 'gea_settled')
-    if (payload === null) return null
     const helper = ctx.hostPromiseResult ? 'hostPromiseFromDynamic' : 'promiseFromDynamic'
-    return plan.target.value.kind === 'void'
-      ? `gea::detail::${helper === 'hostPromiseFromDynamic' ? helper : `${helper}<void>`}(${text})`
+    if (plan.target.value.kind === 'void')
+      return ctx.hostPromiseResult
+        ? `gea::detail::hostPromiseFromDynamic(${text})`
+        : `gea::detail::promiseFromDynamic<void>(${text})`
+    const payload = recipeText(ctx, plan.payload, 'gea_settled')
+    return payload === null
+      ? null
       : `gea::detail::${helper}<${cppTypeOf(plan.target.value)}>(${text}, [](const gea::Value& gea_settled) { return ${payload}; })`
   }
   const test = (discriminant: BoxDiscriminant): string => {
@@ -6178,6 +6181,14 @@ const renderedRecipeText = (ctx: ConversionSite, node: ConversionNode, text: str
   if (node.capability.kind === 'never') return null
   if (node.capability.kind === 'atom' || node.capability.kind === 'static') {
     const materializer = node.capability.materializer
+    if (
+      ctx.hostPromiseResult &&
+      node.source.kind === 'dynamic' &&
+      node.target.kind === 'promise' &&
+      node.target.value.kind === 'void' &&
+      materializer.wrapperKind === 'promise-from-dynamic'
+    )
+      return `gea::detail::hostPromiseFromDynamic(${text})`
     if (materializer.nativeArrayView) return nativeArrayViewText(ctx, node, materializer.nativeArrayView, text)
     if (materializer.dynamicWrapper) return dynamicWrapperText(ctx, materializer.dynamicWrapper, node, text)
     if (
