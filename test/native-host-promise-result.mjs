@@ -36,6 +36,20 @@ const header = [
   'template <typename Receiver>',
   'inline gea::Value load(Receiver&&) { return makePromiseResult(1.0); }',
   'inline gea::Value loadNamespace() { return makePromiseResult(1.0); }',
+  'inline gea::Value resolveThenable(void*, gea::Value resolve, gea::Value) {',
+  '  resolve.callWithReceiver(gea::Value(), { gea::Value::box(gea::Value::Tag::Object, lastDocument) });',
+  '  return gea::Value();',
+  '}',
+  'inline gea::Value makeThenableResult(double initial) {',
+  '  lastDocument = gea::makeRef<gea::Dictionary<gea::Value>>();',
+  '  lastDocument->setProperty("value", gea::Value::box(gea::Value::Tag::Number, initial));',
+  '  gea::Value thenable = gea::Value::object();',
+  '  gea::CallableObject<gea::Value(gea::Value, gea::Value)> then(&resolveThenable, nullptr);',
+  '  thenable.setProperty(gea::PropertyKey::string("then"), gea::Value::box(gea::Value::Tag::Function, then));',
+  '  return thenable;',
+  '}',
+  'template <typename Receiver>',
+  'inline gea::Value loadThenable(Receiver&&) { return makeThenableResult(1.0); }',
   'inline gea::Value makeVoidPromise() {',
   '  gea::Promise<void> promise = gea::Promise<void>::settled_value();',
   '  return gea::Value::box(gea::Value::Tag::Object, promise);',
@@ -62,17 +76,20 @@ const memberPlugin = {
       hostMethodBindings: new Map([
         [declaration, new Map([
           ['PromiseProvider.load', { protocol: carrier, member: 'load' }],
-          ['PromiseProvider.loadVoid', { protocol: carrier, member: 'loadVoid' }]
+          ['PromiseProvider.loadVoid', { protocol: carrier, member: 'loadVoid' }],
+          ['PromiseProvider.loadThenable', { protocol: carrier, member: 'loadThenable' }]
         ])]
       ]),
       hostMembers: new Map([
         [carrier + '.load', { kind: 'method', arity: 0, emit: 'test::load({receiver})', result: 'dynamic' }],
-        [carrier + '.loadVoid', { kind: 'method', arity: 0, emit: 'test::loadVoid({receiver})', result: 'dynamic' }]
+        [carrier + '.loadVoid', { kind: 'method', arity: 0, emit: 'test::loadVoid({receiver})', result: 'dynamic' }],
+        [carrier + '.loadThenable', { kind: 'method', arity: 0, emit: 'test::loadThenable({receiver})', result: 'dynamic' }]
       ]),
       nativeIncludes: new Map([[carrier, '#include "test_promise_provider.hpp"']]),
       hostPreambles: new Map([
         ['test::load({receiver})', ['#include "test_promise_provider.hpp"']],
-        ['test::loadVoid({receiver})', ['#include "test_promise_provider.hpp"']]
+        ['test::loadVoid({receiver})', ['#include "test_promise_provider.hpp"']],
+        ['test::loadThenable({receiver})', ['#include "test_promise_provider.hpp"']]
       ])
     }
   })
@@ -114,6 +131,13 @@ const cases = [
     declarationText: 'declare namespace HostPromise { function load(): Promise<{ value: number }> }',
     entryText: 'const result = await HostPromise.load(); result.value = 3;',
     expected: 3
+  },
+  {
+    name: 'host-member-thenable',
+    plugin: memberPlugin,
+    declarationText: 'interface PromiseProvider { loadThenable(): Promise<{ value: number }> } declare var provider: PromiseProvider',
+    entryText: 'const result = await provider.loadThenable(); result.value = 4;',
+    expected: 4
   },
   {
     name: 'host-member-void',
