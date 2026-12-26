@@ -1318,7 +1318,23 @@ export const emitCall = (ctx: EmitContext, lines: string[], operation: CallOpera
     const hostMember = read === undefined ? undefined : hostMemberOf(ctx.hosts.members, read.protocol, read.member)
     const dynamicHostResult = hostMember?.kind === 'method' && hostMember.result === 'dynamic'
     const spelling = dynamicHostResult ? { kind: 'path' as const, text: hostCall, result: 'dynamic' as const } : undefined
-    lines.push(`${defineValue(ctx, operation.result)} = ${hostResultText(operation.result.representation, hostCall, spelling)};`)
+    const converted =
+      dynamicHostResult && operation.result.representation.kind === 'promise'
+        ? operationConversionText(
+            ctx,
+            operation,
+            'call-result',
+            { kind: 'dynamic', reason: 'declared-any-never-narrowed' },
+            operation.result.representation,
+            hostCall
+          )
+        : hostResultText(operation.result.representation, hostCall, spelling)
+    if (converted === null)
+      throw createCppEmitBlockedError(
+        `conversion:${representationKey({ kind: 'dynamic', reason: 'declared-any-never-narrowed' })}->${representationKey(operation.result.representation)}`,
+        'a dynamic host Promise result has no certified payload-adoption renderer'
+      )
+    lines.push(`${defineValue(ctx, operation.result)} = ${converted};`)
     return
   }
   // A String/Array.prototype method read defers the same way a host member's
