@@ -34,7 +34,7 @@ test('a certified host result renderer takes precedence over the context-free un
     result: {
       name: 'result',
       representation: { kind: 'promise', value: { kind: 'scalar', domain: 'number' } },
-      render: (text) => \`certified_adoption(\${text})\`
+      render: (text) => 'certified_adoption(' + text + ')'
     }
   })
   assert.deepEqual(rendered, ['result = certified_adoption(test::load());'])
