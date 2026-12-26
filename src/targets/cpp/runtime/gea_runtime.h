@@ -50090,6 +50090,55 @@ gea::Promise<V> promiseFromDynamic(const gea::Value& value) {
   return result;
 }
 
+/** A host declaration of Promise<T> requires an actual promise/thenable response. */
+inline std::exception_ptr hostPromiseResultTypeError() {
+  GEA_EH_TRY_ANY(gea_eh_failed) {
+    gea::host::throwRuntimeError("TypeError", "a host result declared as Promise must be a promise or thenable");
+  } GEA_EH_CATCH_ANY(gea_eh_failed) {
+    return GEA_EH_CURRENT(gea_eh_failed);
+  } GEA_EH_END
+  GEA_EH_UNREACHABLE
+}
+
+template <typename V, typename Unbox>
+gea::Promise<V> hostPromiseFromDynamic(const gea::Value& value, Unbox unbox) {
+  if (value.tag() == gea::Value::Tag::Object && value.payloadType() == payloadTypeTagFor<gea::Promise<V>>())
+    return unboxAs<gea::Promise<V>>(value, gea::Value::Tag::Object, "a dynamic host promise");
+  gea::Promise<gea::Value> boxed;
+  if (!adoptBoxedPromise(boxed, value)) {
+    gea::Promise<V> rejected;
+    rejected.reject(hostPromiseResultTypeError());
+    return rejected;
+  }
+  gea::Promise<V> result;
+  boxed.observe(
+      [result, unbox](const gea::Value& settled) mutable {
+        GEA_EH_TRY_ANY(gea_eh_failed) {
+          result.resolve(unbox(settled));
+        } GEA_EH_CATCH_ANY(gea_eh_failed) {
+          result.reject(GEA_EH_CURRENT(gea_eh_failed));
+        } GEA_EH_END
+      },
+      [result](std::exception_ptr reason) mutable { result.reject(reason); });
+  return result;
+}
+
+inline gea::Promise<void> hostPromiseFromDynamic(const gea::Value& value) {
+  if (value.tag() == gea::Value::Tag::Object && value.payloadType() == payloadTypeTagFor<gea::Promise<void>>())
+    return unboxAs<gea::Promise<void>>(value, gea::Value::Tag::Object, "a dynamic host promise");
+  gea::Promise<gea::Value> boxed;
+  if (!adoptBoxedPromise(boxed, value)) {
+    gea::Promise<void> rejected;
+    rejected.reject(hostPromiseResultTypeError());
+    return rejected;
+  }
+  gea::Promise<void> result;
+  boxed.observe(
+      [result](const gea::Value&) mutable { result.resolve(); },
+      [result](std::exception_ptr reason) mutable { result.reject(reason); });
+  return result;
+}
+
 /**
  * `await` of a value held as `any`: ECMA-262 27.2.4.7.1 `PromiseResolve`, the
  * boxed promise adopted and read like any other awaited promise, and anything
