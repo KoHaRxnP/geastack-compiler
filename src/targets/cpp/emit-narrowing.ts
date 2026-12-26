@@ -6081,11 +6081,12 @@ const dynamicWrapperTextAt = (ctx: ConversionSite, plan: DynamicWrapperPlan, nod
     // through here, `["node"]` read as `undefined | null | (string | string[])`
     // was refused before the inner classifier could look at it.
     const nestedArrays = arm.value.kind === 'tagged-union' && holdsArrayArm(arm.value)
-    const tagCondition =
-      discriminants.map(test).join(' || ') +
-      (nestedArrays
-        ? ` || (${text}.tag() == gea::Value::Tag::Object && ${text}.payloadType() == gea::detail::payloadTypeTagFor<gea::Ref<gea::ArrayObject<gea::Value>>>())`
-        : '')
+    const tagCondition = entry.classifier.id === 'gea::Value::hostPromiseObject'
+      ? `(${text}.tag() == gea::Value::Tag::Object || ${text}.tag() == gea::Value::Tag::Function)`
+      : discriminants.map(test).join(' || ') +
+        (nestedArrays
+          ? ` || (${text}.tag() == gea::Value::Tag::Object && ${text}.payloadType() == gea::detail::payloadTypeTagFor<gea::Ref<gea::ArrayObject<gea::Value>>>())`
+          : '')
     let condition: string
     if (entry.classifier.id === 'gea::detail::dynamicRecordDiscriminator') {
       const discriminator = arm.runtimeDiscriminator
