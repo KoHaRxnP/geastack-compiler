@@ -179,5 +179,6 @@ for (const item of cases) {
     { stdio: 'inherit', env: { ...process.env, TMPDIR: output } }
   )
   execFileSync(binary, [], { stdio: 'inherit', env: { ...process.env, UBSAN_OPTIONS: 'halt_on_error=1' } })
-  console.log(item.expected === null\n    ? item.name + ': generated C++ adopted and awaited the host Promise<void>'\n    : item.name + ': generated C++ adopted the host promise and mutated the original record')
+  console.log(item.expected === null
+    ? item.name + ': generated C++ adopted and awaited the host Promise<void>'\n    : item.name + ': generated C++ adopted the host promise and mutated the original record')
 }
