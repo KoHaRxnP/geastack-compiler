@@ -25,7 +25,6 @@ test('a present native handle reaches a host template untouched', () => {
   assert.equal(hostArgumentText(textField, 'editorDate'), 'editorDate')
 })
 
-
 test('a certified host result renderer takes precedence over the context-free unbox', () => {
   const rendered = hostArityCallLines({
     spelling: { kind: 'path', text: 'test::load', result: 'dynamic' },
