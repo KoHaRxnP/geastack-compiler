@@ -116,6 +116,11 @@ import {
   cppUndefinedValue
 } from './types.js'
 
+const carriesPromiseResult = (value: Representation): boolean =>
+  value.kind === 'promise' ||
+  (value.kind === 'optional' && carriesPromiseResult(value.payload)) ||
+  (value.kind === 'tagged-union' && value.arms.some((arm) => carriesPromiseResult(arm.value)))
+
 /** `Function.prototype.bind` preserves the native call ABI and captures only evaluated prefix values. */
 export const emitBindCallable = (ctx: EmitContext, lines: string[], operation: BindCallableOperation): void => {
   if (operation.result.representation.kind !== 'function-value-dispatch') {
@@ -1318,7 +1323,23 @@ export const emitCall = (ctx: EmitContext, lines: string[], operation: CallOpera
     const hostMember = read === undefined ? undefined : hostMemberOf(ctx.hosts.members, read.protocol, read.member)
     const dynamicHostResult = hostMember?.kind === 'method' && hostMember.result === 'dynamic'
     const spelling = dynamicHostResult ? { kind: 'path' as const, text: hostCall, result: 'dynamic' as const } : undefined
-    lines.push(`${defineValue(ctx, operation.result)} = ${hostResultText(operation.result.representation, hostCall, spelling)};`)
+    const converted =
+      dynamicHostResult && carriesPromiseResult(operation.result.representation)
+        ? operationConversionText(
+            ctx,
+            operation,
+            'call-result',
+            { kind: 'dynamic', reason: 'declared-any-never-narrowed' },
+            operation.result.representation,
+            hostCall
+          )
+        : hostResultText(operation.result.representation, hostCall, spelling)
+    if (converted === null)
+      throw createCppEmitBlockedError(
+        `conversion:${representationKey({ kind: 'dynamic', reason: 'declared-any-never-narrowed' })}->${representationKey(operation.result.representation)}`,
+        'a dynamic host Promise result has no certified payload-adoption renderer'
+      )
+    lines.push(`${defineValue(ctx, operation.result)} = ${converted};`)
     return
   }
   // A String/Array.prototype method read defers the same way a host member's
@@ -1678,6 +1699,26 @@ export const emitCall = (ctx: EmitContext, lines: string[], operation: CallOpera
     ]
     const optionals = trailingOptionalCount(passed)
     const voidResult = operation.result?.representation.kind === 'void'
+    const hostResultRepresentation = operation.result?.representation
+    const renderHostPromiseResult =
+      hostFunction.result === 'dynamic' && hostResultRepresentation !== undefined && carriesPromiseResult(hostResultRepresentation)
+        ? (text: string): string => {
+            const converted = operationConversionText(
+              ctx,
+              operation,
+              'call-result',
+              { kind: 'dynamic', reason: 'declared-any-never-narrowed' },
+              hostResultRepresentation,
+              text
+            )
+            if (converted === null)
+              throw createCppEmitBlockedError(
+                `conversion:${representationKey({ kind: 'dynamic', reason: 'declared-any-never-narrowed' })}->${representationKey(hostResultRepresentation)}`,
+                'a dynamic host Promise result has no certified payload-adoption renderer'
+              )
+            return converted
+          }
+        : undefined
     lines.push(
       ...hostArityCallLines({
         spelling:
@@ -1693,7 +1734,8 @@ export const emitCall = (ctx: EmitContext, lines: string[], operation: CallOpera
             ? {
                 name: defineValue(ctx, operation.result),
                 representation:
-                  hostFunction.result === 'dynamic' ? resolvedRecordRefs(operation.result.representation) : operation.result.representation
+                  hostFunction.result === 'dynamic' ? resolvedRecordRefs(operation.result.representation) : operation.result.representation,
+                ...(renderHostPromiseResult === undefined ? {} : { render: (text: string) => renderHostPromiseResult(text) })
               }
             : null
       })
