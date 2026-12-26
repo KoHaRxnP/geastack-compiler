@@ -160,7 +160,7 @@ test('host Promise union arms classify object and function thenables without rea
   assert.equal(plan.arms[0]?.classifier.id, 'gea::Value::hostPromiseObject')
   const site = { ...siteOf(census, node), hostPromiseResult: true }
   const emitted = recipeText(site, node, 'readHostResult()')!
-  assert.match(emitted, /Tag::Object \\|\\| .*Tag::Function/)
+  assert.match(emitted, /Tag::Object \|\| .*Tag::Function/)
   assert.match(emitted, /hostPromiseFromDynamic/)
   assert.equal(emitted.includes('getProperty("then")'), false)
 
