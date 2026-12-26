@@ -60,13 +60,20 @@ const memberPlugin = {
       ]),
       hostSingletonDeclarations: new Map([['provider', { declarationName: 'provider', declarationFileName: declaration }]]),
       hostMethodBindings: new Map([
-        [declaration, new Map([['PromiseProvider.load', { protocol: carrier, member: 'load' }]])]
+        [declaration, new Map([
+          ['PromiseProvider.load', { protocol: carrier, member: 'load' }],
+          ['PromiseProvider.loadVoid', { protocol: carrier, member: 'loadVoid' }]
+        ])]
       ]),
       hostMembers: new Map([
-        [carrier + '.load', { kind: 'method', arity: 0, emit: 'test::load({receiver})', result: 'dynamic' }]
+        [carrier + '.load', { kind: 'method', arity: 0, emit: 'test::load({receiver})', result: 'dynamic' }],
+        [carrier + '.loadVoid', { kind: 'method', arity: 0, emit: 'test::loadVoid({receiver})', result: 'dynamic' }]
       ]),
       nativeIncludes: new Map([[carrier, '#include "test_promise_provider.hpp"']]),
-      hostPreambles: new Map([['test::load({receiver})', ['#include "test_promise_provider.hpp"']]])
+      hostPreambles: new Map([
+        ['test::load({receiver})', ['#include "test_promise_provider.hpp"']],
+        ['test::loadVoid({receiver})', ['#include "test_promise_provider.hpp"']]
+      ])
     }
   })
 }
@@ -107,6 +114,13 @@ const cases = [
     declarationText: 'declare namespace HostPromise { function load(): Promise<{ value: number }> }',
     entryText: 'const result = await HostPromise.load(); result.value = 3;',
     expected: 3
+  },
+  {
+    name: 'host-member-void',
+    plugin: memberPlugin,
+    declarationText: 'interface PromiseProvider { loadVoid(): Promise<void> } declare var provider: PromiseProvider',
+    entryText: 'await provider.loadVoid();',
+    expected: null
   }
 ]
 
@@ -133,8 +147,10 @@ for (const item of cases) {
   assert.deepEqual(result.loweringBlockers, [], item.name)
   assert.deepEqual(result.emissionRefusals, [], item.name)
   assert.ok(result.source.includes('hostPromiseFromDynamic'), item.name + ': missing host promise adoption')
-  assert.ok(result.source.includes('makeDocumentViewWithOrigin'), item.name + ': missing origin-preserving record view')
-  assert.ok(result.source.includes('writeDocumentField'), item.name + ': missing live record writes')
+  if (item.expected !== null) {
+    assert.ok(result.source.includes('makeDocumentViewWithOrigin'), item.name + ': missing origin-preserving record view')
+    assert.ok(result.source.includes('writeDocumentField'), item.name + ': missing live record writes')
+  }
 
   const cpp = resolve(output, item.name + '.cpp')
   const binary = resolve(output, item.name + executableSuffix)
@@ -143,8 +159,9 @@ for (const item of cases) {
     result.source +
       '\nint main() {\n' +
       '  __gea_top_level();\n' +
-      '  if (!test::lastDocument) return 41;\n' +
-      '  if (test::lastDocument->read("value").as<double>() != ' + item.expected + '.0) return 42;\n' +
+      (item.expected === null ? '' :
+        '  if (!test::lastDocument) return 41;\n' +
+        '  if (test::lastDocument->read("value").as<double>() != ' + item.expected + '.0) return 42;\n') +
       '  return 0;\n}\n'
   )
 
