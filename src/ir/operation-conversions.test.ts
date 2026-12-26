@@ -31,6 +31,22 @@ const deriver = {
   layoutOf: (shapeId: string): Representation => ({ kind: 'record', shapeId, ownership: 'shared-refcount', fields: [], accessors: [] })
 } as unknown as RepresentationDeriver
 
+test('host Promise result conversions use their dedicated census node', () => {
+  const target = sum({ kind: 'promise', value: string }, string)
+  const input = { role: 'host-promise-result' as const, source: dynamic, target }
+  const census = createConversionNodes({ registry: createCppConversionRegistry(), nodes: new Map() })
+  const recipes = operationConversionsOf([input], census)
+  assert.equal(recipes.length, 1)
+  assert.equal(recipes[0]?.role, 'host-promise-result')
+  assert.equal(operationConversionsMatch([input], recipes, census), true)
+  const node = census.nodeById(recipes[0]!.conversion)
+  assert.ok(node)
+  assert.ok(node.capability.kind === 'static')
+  const plan = node.capability.materializer.dynamicWrapper
+  assert.ok(plan?.kind === 'union')
+  assert.equal(plan.arms[0]?.classifier.id, 'gea::Value::hostPromiseObject')
+})
+
 test('a string length selected from a primitive union cites its physical number result', () => {
   const published: Representation = { kind: 'optional', payload: number, absence: 'undefined' }
   const operation: IrOperation = {
