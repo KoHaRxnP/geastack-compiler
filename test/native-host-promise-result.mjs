@@ -56,7 +56,6 @@ const header = [
   '  return gea::Value();',
   '}',
   'inline gea::Value makeRejectingThenable() {',
-      '  try { (void)gea::detail::hostPromiseFromDynamic<double>(gea::Value::box(gea::Value::Tag::Number, 1.0)).awaited(); return 45; } catch (...) {}\n' +
   '  gea::Value thenable = gea::Value::object();',
   '  gea::CallableObject<gea::Value(gea::Value, gea::Value)> then(&rejectThenable, nullptr);',
   '  thenable.setProperty(gea::PropertyKey::string("then"), gea::Value::box(gea::Value::Tag::Function, then));',
@@ -201,6 +200,7 @@ for (const item of cases) {
       '  __gea_top_level();\n' +
       '  try { (void)gea::detail::hostPromiseFromDynamic<double>(test::makeRejectedPromise()).awaited(); return 43; } catch (...) {}\n' +
       '  try { (void)gea::detail::hostPromiseFromDynamic<double>(test::makeRejectingThenable()).awaited(); return 44; } catch (...) {}\n' +
+      '  try { (void)gea::detail::hostPromiseFromDynamic<double>(gea::Value::box(gea::Value::Tag::Number, 1.0)).awaited(); return 45; } catch (...) {}\n' +
       (item.expected === null ? '' :
         '  if (!test::lastDocument) return 41;\n' +
         '  if (test::lastDocument->read("value").as<double>() != ' + item.expected + '.0) return 42;\n') +
