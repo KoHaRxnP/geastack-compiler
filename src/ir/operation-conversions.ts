@@ -390,17 +390,14 @@ export const operationConversionInputsOf = (
       hostResultBinding === null || hosts === undefined
         ? undefined
         : hostMemberOf(hosts.members, hostResultBinding.protocol, hostResultBinding.member)
-    const hostNamespaceMethod = (() => {
-      if (read?.kind !== 'get' || hosts === undefined || read.receiver.representation.kind !== 'native-handle') return undefined
-      const key = definitionOf?.(read.key.value)
-      const member = key?.kind === 'constant' && key.literal === 'string' ? key.text : null
-      if (member === null) return undefined
-      const receiver = read.receiver.representation
-      return hosts.namespaces.methods.get(`${receiver.protocol}.${member}`) ??
-        (receiver.native === null ? undefined : hosts.namespaces.methods.get(`${receiver.native}.${member}`))
-    })()
+    // Namespace calls are resolved by the body's namespace census, not by
+    // the receiver carrier: a namespace root is represented as a native record
+    // reference and its source path is intentionally erased from that carrier.
+    const hostNamespaceFunction =
+      read?.kind === 'get' ? body?.hostNamespaceCensus?.functionReads.get(read.result.id) : undefined
     const dynamicHostResult =
-      (hostResultMember?.kind === 'method' && hostResultMember.result === 'dynamic') || hostNamespaceMethod?.result === 'dynamic'
+      (hostResultMember?.kind === 'method' && hostResultMember.result === 'dynamic') ||
+      hostNamespaceFunction?.result === 'dynamic'
     if (dynamicHostResult && operation.result && carriesPromiseResult(operation.result.representation))
       add('call-result', dynamic, operation.result.representation)
     if (
