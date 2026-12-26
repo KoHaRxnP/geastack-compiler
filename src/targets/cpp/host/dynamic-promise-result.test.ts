@@ -45,7 +45,10 @@ test('a dynamic host Promise<Record> result adopts a live record view', () => {
     plugins: [plugin]
   })
 
-  assert.ok(result.source, JSON.stringify([result.diagnostics.diagnostics, result.refusals, result.emissionRefusals, result.loweringBlockers]))
+  assert.ok(result.certificate, JSON.stringify([result.diagnostics.diagnostics, result.refusals, result.emissionRefusals, result.loweringBlockers]))
+  assert.deepEqual(result.loweringBlockers, [])
+  assert.deepEqual(result.emissionRefusals, [])
+  assert.ok(result.source)
   assert.match(result.source, /promiseFromDynamic/)
   assert.match(result.source, /makeDocumentViewWithOrigin/)
   assert.match(result.source, /writeDocumentField/)
@@ -90,7 +93,10 @@ test('a dynamic host namespace Promise<Record> result adopts a live record view'
     plugins: [namespacePlugin]
   })
 
-  assert.ok(result.source, JSON.stringify([result.diagnostics.diagnostics, result.refusals, result.emissionRefusals, result.loweringBlockers]))
+  assert.ok(result.certificate, JSON.stringify([result.diagnostics.diagnostics, result.refusals, result.emissionRefusals, result.loweringBlockers]))
+  assert.deepEqual(result.loweringBlockers, [])
+  assert.deepEqual(result.emissionRefusals, [])
+  assert.ok(result.source)
   assert.match(result.source, /promiseFromDynamic/)
   assert.match(result.source, /makeDocumentViewWithOrigin/)
   assert.match(result.source, /writeDocumentField/)
