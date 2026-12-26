@@ -812,3 +812,55 @@ test('an asserted record enters a class-or-primitive slot only through its view 
   // No class home: nothing for a record to be a view of.
   assert.equal(census.assertedViewFor(record, sum(number, string)), null)
 })
+
+
+test('a dynamic host Promise result publishes its call-result conversion', () => {
+  const native: Representation = {
+    kind: 'native-handle',
+    protocol: 'TestPromiseProvider',
+    version: 1,
+    native: 'test::PromiseProvider',
+    bases: [],
+    call: null,
+    construct: null
+  }
+  const promise: Representation = { kind: 'promise', value: number }
+  const callable: Representation = {
+    kind: 'function-value-dispatch',
+    abi: { receiver: native, parameters: [], restFrom: null, result: promise }
+  }
+  const read: IrOperation = {
+    kind: 'get',
+    lineage: 'host-promise-result-read' as never,
+    hostMethod: { protocol: 'TestPromiseProvider', member: 'load' },
+    receiver: operand(native),
+    key: operand(string),
+    result: { id: 'host-promise-callee' as never, representation: callable }
+  }
+  const operation: CallOperation = {
+    kind: 'call',
+    lineage: 'host-promise-result-call' as never,
+    callee: { value: 'host-promise-callee' as never, representation: callable },
+    receiver: operand(native),
+    arguments: [],
+    result: { id: 'host-promise-result' as never, representation: promise }
+  }
+  const hosts = {
+    members: new Map([
+      ['TestPromiseProvider.load', { kind: 'method', arity: 0, emit: 'test::load({receiver})', result: 'dynamic' }]
+    ])
+  }
+  const inputs = operationConversionInputsOf(
+    operation,
+    null,
+    deriver,
+    new Map(),
+    false,
+    undefined,
+    (value) => (value === 'host-promise-callee' ? read : null),
+    undefined,
+    undefined,
+    hosts as never
+  )
+  assert.deepEqual(inputs, [{ role: 'call-result', source: dynamic, target: promise }])
+})
