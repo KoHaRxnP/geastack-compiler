@@ -105,6 +105,8 @@ export interface ConversionCensus {
   readonly nativeMethodFor: (source: Representation, target: Representation) => ConversionNode | null
   readonly nativeBufferMethodFor: (source: Representation, target: Representation) => ConversionNode | null
   readonly nodeFor: (source: Representation, target: Representation) => ConversionNode
+  /** A host declaration's Promise-bearing dynamic result, with thenable-aware union selection. */
+  readonly hostPromiseResultFor: (source: Representation, target: Representation) => ConversionNode | null
   /**
    * The node for an abstract operation over a source: `ToNumber` lands on
    * `scalar(number)`, `ToString` on `string`. Not `nodeFor(source, number)`,
@@ -801,6 +803,30 @@ export const createConversionNodes = (input: ConversionCensusInput): ConversionC
     contextual.set(id, node)
     return node
   }
+  const hostPromiseResultFor = (source: Representation, target: Representation): ConversionNode | null => {
+    const carriesPromise = (value: Representation): boolean =>
+      value.kind === 'promise' ||
+      (value.kind === 'optional' && carriesPromise(value.payload)) ||
+      (value.kind === 'tagged-union' && value.arms.some((arm) => carriesPromise(arm.value)))
+    if (source.kind !== 'dynamic' || !carriesPromise(target)) return null
+    const installed = input.registry.widening(source, target)
+    if (installed === null || installed === undefined) return null
+    const plan = dynamicWrapperPlanOf(source, target, installed, nodeFor, nodeById, true, hostPromiseResultFor)
+    if (plan === null) return null
+    const materializer: MaterializerContract = {
+      id: 'dynamic-wrapper',
+      domain: `dynamic-wrapper:${representationKey(target)}`,
+      allocates:
+        plan.kind === 'promise' ||
+        dynamicWrapperDependenciesOf(plan).some(
+          (child) => 'materializer' in child.capability && child.capability.materializer.allocates
+        ),
+      executesSourceGuard: true,
+      dynamicWrapper: plan,
+      dependencies: dynamicWrapperDependenciesOf(plan)
+    }
+    return contextualNode(source, target, 'host-promise-result', materializer)
+  }
   const readOnlyDictionaryFor = (source: Representation, target: Representation): ConversionNode | null => {
     const materializer = input.registry.readOnlyDictionaryRecipe?.(source, target, nodeFor, nodeById, dictionaryReadFor)
     return materializer?.readOnlyDictionary === undefined ? null : contextualNode(source, target, 'read-only-dictionary', materializer)
@@ -1488,6 +1514,7 @@ export const createConversionNodes = (input: ConversionCensusInput): ConversionC
     nativeMethodFor,
     nativeBufferMethodFor,
     nodeFor,
+    hostPromiseResultFor,
     coercionFor,
     exactArmFor,
     nativeBaseViewFor,
