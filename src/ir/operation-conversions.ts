@@ -62,6 +62,7 @@ export type OperationConversionRole =
   | 'buffer-method-result'
   | 'method-frame'
   | 'call-result'
+  | 'host-promise-result'
   | 'field-write'
   | 'host-promise-completion'
   | 'array-element'
@@ -398,7 +399,7 @@ export const operationConversionInputsOf = (
       (hostResultMember?.kind === 'method' && hostResultMember.result === 'dynamic') ||
       hostNamespaceFunction?.result === 'dynamic'
     if (dynamicHostResult && operation.result && carriesPromiseResult(operation.result.representation))
-      add('call-result', dynamic, operation.result.representation)
+      add('host-promise-result', dynamic, operation.result.representation)
     if (
       operation.callee.representation.kind === 'dynamic' &&
       prototypeClaims === null &&
@@ -623,13 +624,15 @@ const conversionNodeOf = (
   input: OperationConversionInput,
   conversions: Pick<
     ConversionCensus,
-    'nodeFor' | 'fieldReadFor' | 'absentIndexReadFor' | 'callArgumentFor' | 'nativeBaseViewFor' | 'nativeMethodFor'
+    'nodeFor' | 'hostPromiseResultFor' | 'fieldReadFor' | 'absentIndexReadFor' | 'callArgumentFor' | 'nativeBaseViewFor' | 'nativeMethodFor'
   >
 ): ConversionNode =>
   input.nativeCallableEntry
     ? (conversions.nativeMethodFor(input.source, input.target) ?? conversions.nodeFor(input.source, input.target))
-    : input.role === 'native-base-view'
-      ? (conversions.nativeBaseViewFor(input.source, input.target) ?? conversions.nodeFor(input.source, input.target))
+    : input.role === 'host-promise-result'
+      ? (conversions.hostPromiseResultFor(input.source, input.target) ?? conversions.nodeFor(input.source, input.target))
+      : input.role === 'native-base-view'
+        ? (conversions.nativeBaseViewFor(input.source, input.target) ?? conversions.nodeFor(input.source, input.target))
       : input.role === 'field-read'
         ? conversions.fieldReadFor(input.source, input.target)
         : input.role === 'index-read'
