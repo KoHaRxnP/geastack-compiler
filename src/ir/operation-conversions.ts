@@ -92,6 +92,11 @@ export interface OperationConversion extends OperationConversionInput {
 
 const dynamic: Representation = { kind: 'dynamic', reason: 'declared-any-never-narrowed' }
 
+const carriesPromiseResult = (value: Representation): boolean =>
+  value.kind === 'promise' ||
+  (value.kind === 'optional' && carriesPromiseResult(value.payload)) ||
+  (value.kind === 'tagged-union' && value.arms.some((arm) => carriesPromiseResult(arm.value)))
+
 const leavesOf = (value: Representation): readonly Representation[] =>
   value.kind === 'optional'
     ? [...leavesOf(value.payload), absenceCarrier(value.absence)]
@@ -396,7 +401,7 @@ export const operationConversionInputsOf = (
     })()
     const dynamicHostResult =
       (hostResultMember?.kind === 'method' && hostResultMember.result === 'dynamic') || hostNamespaceMethod?.result === 'dynamic'
-    if (dynamicHostResult && operation.result?.representation.kind === 'promise')
+    if (dynamicHostResult && operation.result && carriesPromiseResult(operation.result.representation))
       add('call-result', dynamic, operation.result.representation)
     if (
       operation.callee.representation.kind === 'dynamic' &&
