@@ -50,6 +50,20 @@ const header = [
   '}',
   'template <typename Receiver>',
   'inline gea::Value loadThenable(Receiver&&) { return makeThenableResult(1.0); }',
+  'inline gea::Value rejectThenable(void*, gea::Value, gea::Value reject) {',
+  '  reject.callWithReceiver(gea::Value(), { gea::Value::box(gea::Value::Tag::String, std::string("thenable rejection")) });',
+  '  return gea::Value();',
+  '}',
+  'inline gea::Value makeRejectingThenable() {',
+  '  gea::Value thenable = gea::Value::object();',
+  '  gea::CallableObject<gea::Value(gea::Value, gea::Value)> then(&rejectThenable, nullptr);',
+  '  thenable.setProperty(gea::PropertyKey::string("then"), gea::Value::box(gea::Value::Tag::Function, then));',
+  '  return thenable;',
+  '}',
+  'inline gea::Value makeRejectedPromise() {',
+  '  auto promise = gea::Promise<gea::Value>::rejected_with(std::make_exception_ptr(std::runtime_error("host promise rejection")));',
+  '  return gea::Value::box(gea::Value::Tag::Object, promise);',
+  '}',
   'inline gea::Value makeVoidPromise() {',
   '  gea::Promise<void> promise = gea::Promise<void>::settled_value();',
   '  return gea::Value::box(gea::Value::Tag::Object, promise);',
@@ -183,6 +197,8 @@ for (const item of cases) {
     result.source +
       '\nint main() {\n' +
       '  __gea_top_level();\n' +
+      '  try { (void)gea::detail::hostPromiseFromDynamic<double>(test::makeRejectedPromise()).awaited(); return 43; } catch (...) {}\n' +
+      '  try { (void)gea::detail::hostPromiseFromDynamic<double>(test::makeRejectingThenable()).awaited(); return 44; } catch (...) {}\n' +
       (item.expected === null ? '' :
         '  if (!test::lastDocument) return 41;\n' +
         '  if (test::lastDocument->read("value").as<double>() != ' + item.expected + '.0) return 42;\n') +
