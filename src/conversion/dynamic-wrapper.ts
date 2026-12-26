@@ -55,11 +55,12 @@ export const dynamicWrapperPlanOf = (
   installed: ConversionCapability,
   nodeFor: (source: Representation, target: Representation) => ConversionNode,
   resolve: ConversionNodeResolver,
-  hostPromiseResult = false
+  hostPromiseResult = false,
+  hostPromiseNodeFor?: (source: Representation, target: Representation) => ConversionNode | null
 ): DynamicWrapperPlan | null => {
   if (source.kind !== 'dynamic' || source.reason === 'untyped-callable') return null
   const read = (value: Representation): ConversionNode | null => {
-    const conversion = nodeFor(source, value)
+    const conversion = (hostPromiseResult ? hostPromiseNodeFor?.(source, value) : null) ?? nodeFor(source, value)
     return recipeIsMaterializableWithoutPriorSourceGuard(conversion, resolve) ? conversion : null
   }
   if (target.kind === 'optional' && installed.kind === 'optional') {
