@@ -50,3 +50,48 @@ test('a dynamic host Promise<Record> result adopts a live record view', () => {
   assert.match(result.source, /makeDocumentViewWithOrigin/)
   assert.match(result.source, /writeDocumentField/)
 })
+
+
+const namespacePlugin: CompilerPlugin = {
+  name: 'dynamic-host-promise-namespace-result-test',
+  instantiate: () => ({
+    producers: () => [],
+    lower: () => false,
+    capabilities: {
+      ...noPluginCapabilities,
+      hostNamespaceRootDeclarations: [{ declarationName: 'HostPromise', declarationFileName: hostDeclaration }],
+      hostNamespaceRootTypes: new Map([['HostPromise', providerCarrier]]),
+      hostNamespaces: {
+        roots: new Set(['HostPromise']),
+        typeofs: new Map(),
+        methods: new Map([
+          ['HostPromise.load', { kind: 'path', text: 'test::load', result: 'dynamic' }]
+        ]),
+        properties: new Map(),
+        propertySetters: new Map()
+      },
+      nativeIncludes: new Map([[providerCarrier, '#include "test_promise_provider.hpp"']]),
+      hostPreambles: new Map([['test::load', ['#include "test_promise_provider.hpp"']]])
+    }
+  })
+}
+
+test('a dynamic host namespace Promise<Record> result adopts a live record view', () => {
+  const result = compile({
+    rootFileNames: [entry, hostDeclaration],
+    projectFileName: null,
+    sourceOverlay: new Map([
+      [hostDeclaration, 'declare namespace HostPromise { function load(): Promise<{ value: number }> }'],
+      [
+        entry,
+        'export {}; async function run() { const result = await HostPromise.load(); const alias = result; result.value = 2; if (alias.value !== 2) throw new Error("identity"); } void run();'
+      ]
+    ]),
+    plugins: [namespacePlugin]
+  })
+
+  assert.ok(result.source, JSON.stringify([result.diagnostics.diagnostics, result.refusals, result.emissionRefusals, result.loweringBlockers]))
+  assert.match(result.source, /promiseFromDynamic/)
+  assert.match(result.source, /makeDocumentViewWithOrigin/)
+  assert.match(result.source, /writeDocumentField/)
+})
