@@ -55,6 +55,7 @@ const header = [
   '  return gea::Value();',
   '}',
   'inline gea::Value makeRejectingThenable() {',
+      '  try { (void)gea::detail::hostPromiseFromDynamic<double>(gea::Value::box(gea::Value::Tag::Number, 1.0)).awaited(); return 45; } catch (...) {}\n' +
   '  gea::Value thenable = gea::Value::object();',
   '  gea::CallableObject<gea::Value(gea::Value, gea::Value)> then(&rejectThenable, nullptr);',
   '  thenable.setProperty(gea::PropertyKey::string("then"), gea::Value::box(gea::Value::Tag::Function, then));',
