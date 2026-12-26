@@ -36,10 +36,10 @@ test('a dynamic host Promise<Record> result adopts a live record view', () => {
     rootFileNames: [entry, hostDeclaration],
     projectFileName: null,
     sourceOverlay: new Map([
-      [hostDeclaration, 'interface PromiseProvider { load(): Promise<{ value: number }> } declare var provider: PromiseProvider'],
+      [hostDeclaration, 'interface PromiseProvider { load(): Promise<{ value: number }> | null } declare var provider: PromiseProvider'],
       [
         entry,
-        'export {}; async function run() { const result = await provider.load(); const alias = result; result.value = 2; if (alias.value !== 2) throw new Error("identity"); } void run();'
+        'export {}; async function run() { const pending = provider.load(); if (pending === null) return; const result = await pending; const alias = result; result.value = 2; if (alias.value !== 2) throw new Error("identity"); } void run();'
       ]
     ]),
     plugins: [plugin]
