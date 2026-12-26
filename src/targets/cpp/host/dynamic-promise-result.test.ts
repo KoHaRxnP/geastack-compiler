@@ -49,7 +49,7 @@ test('a dynamic host Promise<Record> result adopts a live record view', () => {
   assert.deepEqual(result.loweringBlockers, [])
   assert.deepEqual(result.emissionRefusals, [])
   assert.ok(result.source)
-  assert.match(result.source, /promiseFromDynamic/)
+  assert.match(result.source, /hostPromiseFromDynamic/)
   assert.match(result.source, /makeDocumentViewWithOrigin/)
   assert.match(result.source, /writeDocumentField/)
 })
@@ -97,7 +97,44 @@ test('a dynamic host namespace Promise<Record> result adopts a live record view'
   assert.deepEqual(result.loweringBlockers, [])
   assert.deepEqual(result.emissionRefusals, [])
   assert.ok(result.source)
-  assert.match(result.source, /promiseFromDynamic/)
+  assert.match(result.source, /hostPromiseFromDynamic/)
   assert.match(result.source, /makeDocumentViewWithOrigin/)
   assert.match(result.source, /writeDocumentField/)
+})
+
+
+test('a dynamic host member Promise<void> result requires an actual promise or thenable', () => {
+  const result = compile({
+    rootFileNames: [entry, hostDeclaration],
+    projectFileName: null,
+    sourceOverlay: new Map([
+      [hostDeclaration, 'interface PromiseProvider { load(): Promise<void> } declare var provider: PromiseProvider'],
+      [entry, 'export {}; async function run() { await provider.load(); } void run();']
+    ]),
+    plugins: [plugin]
+  })
+
+  assert.ok(result.certificate, JSON.stringify([result.diagnostics.diagnostics, result.refusals, result.emissionRefusals, result.loweringBlockers]))
+  assert.deepEqual(result.loweringBlockers, [])
+  assert.deepEqual(result.emissionRefusals, [])
+  assert.ok(result.source)
+  assert.match(result.source, /hostPromiseFromDynamic\\(/)
+})
+
+test('a dynamic host namespace Promise<void> result requires an actual promise or thenable', () => {
+  const result = compile({
+    rootFileNames: [entry, hostDeclaration],
+    projectFileName: null,
+    sourceOverlay: new Map([
+      [hostDeclaration, 'declare namespace HostPromise { function load(): Promise<void> }'],
+      [entry, 'export {}; async function run() { await HostPromise.load(); } void run();']
+    ]),
+    plugins: [namespacePlugin]
+  })
+
+  assert.ok(result.certificate, JSON.stringify([result.diagnostics.diagnostics, result.refusals, result.emissionRefusals, result.loweringBlockers]))
+  assert.deepEqual(result.loweringBlockers, [])
+  assert.deepEqual(result.emissionRefusals, [])
+  assert.ok(result.source)
+  assert.match(result.source, /hostPromiseFromDynamic\\(/)
 })
