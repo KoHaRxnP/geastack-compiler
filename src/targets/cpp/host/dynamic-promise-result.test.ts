@@ -55,6 +55,30 @@ test('a dynamic host Promise<Record> result adopts a live record view', () => {
 })
 
 
+test('a dynamic host result adopts a Promise arm inside an optional mixed union', () => {
+  const result = compile({
+    rootFileNames: [entry, hostDeclaration],
+    projectFileName: null,
+    sourceOverlay: new Map([
+      [hostDeclaration, 'interface PromiseProvider { load(): Promise<{ value: number }> | string | null } declare var provider: PromiseProvider'],
+      [
+        entry,
+        'export {}; async function run() { const pending = provider.load(); if (pending === null || typeof pending === "string") return; const result = await pending; const alias = result; result.value = 2; if (alias.value !== 2) throw new Error("identity"); } void run();'
+      ]
+    ]),
+    plugins: [plugin]
+  })
+
+  assert.ok(result.certificate, JSON.stringify([result.diagnostics.diagnostics, result.refusals, result.emissionRefusals, result.loweringBlockers]))
+  assert.deepEqual(result.loweringBlockers, [])
+  assert.deepEqual(result.emissionRefusals, [])
+  assert.ok(result.source)
+  assert.match(result.source, /hostPromiseFromDynamic/)
+  assert.match(result.source, /makeDocumentViewWithOrigin/)
+  assert.match(result.source, /writeDocumentField/)
+})
+
+
 const namespacePlugin: CompilerPlugin = {
   name: 'dynamic-host-promise-namespace-result-test',
   instantiate: () => ({
