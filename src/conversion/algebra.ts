@@ -54,8 +54,26 @@ export interface ClassifierContract {
 const domainMembersOf = (domain: string): readonly string[] =>
   domain.startsWith('any-of:') ? domain.slice('any-of:'.length).split('|') : [domain]
 
+const domainMayContainHostPromise = (domain: string): boolean =>
+  domainMembersOf(domain).some((member) => {
+    if (member === 'host-promise-object') return true
+    if (member.startsWith('tag:')) return member === 'tag:Object' || member === 'tag:Function'
+    if (member.startsWith('tag-payload:')) {
+      const tag = member.slice('tag-payload:'.length).split(':', 1)[0]
+      return tag === 'Object' || tag === 'Function'
+    }
+    return member.startsWith('class-family:') || member.startsWith('record-literal:') || member.startsWith('callable-membership:')
+  })
+
 export const classifierDomainsOverlap = (left: ClassifierContract, right: ClassifierContract): boolean => {
   if (left.domain === right.domain) return true
+  // A host Promise arm accepts object and function thenables. Those domains
+  // include exact payloads, class instances, and record-discriminator objects;
+  // treating them as disjoint would let a union choose an arbitrary arm.
+  if (
+    (left.domain === 'host-promise-object' && domainMayContainHostPromise(right.domain)) ||
+    (right.domain === 'host-promise-object' && domainMayContainHostPromise(left.domain))
+  ) return true
   const rightMembers = domainMembersOf(right.domain)
   if (domainMembersOf(left.domain).some((member) => rightMembers.includes(member))) return true
   const leftCallable = left.callableDomain
