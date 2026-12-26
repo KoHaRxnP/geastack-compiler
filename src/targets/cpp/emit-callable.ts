@@ -1694,6 +1694,26 @@ export const emitCall = (ctx: EmitContext, lines: string[], operation: CallOpera
     ]
     const optionals = trailingOptionalCount(passed)
     const voidResult = operation.result?.representation.kind === 'void'
+    const hostResultRepresentation = operation.result?.representation
+    const renderHostPromiseResult =
+      hostFunction.result === 'dynamic' && hostResultRepresentation?.kind === 'promise'
+        ? (text: string): string => {
+            const converted = operationConversionText(
+              ctx,
+              operation,
+              'call-result',
+              { kind: 'dynamic', reason: 'declared-any-never-narrowed' },
+              hostResultRepresentation,
+              text
+            )
+            if (converted === null)
+              throw createCppEmitBlockedError(
+                `conversion:${representationKey({ kind: 'dynamic', reason: 'declared-any-never-narrowed' })}->${representationKey(hostResultRepresentation)}`,
+                'a dynamic host Promise result has no certified payload-adoption renderer'
+              )
+            return converted
+          }
+        : undefined
     lines.push(
       ...hostArityCallLines({
         spelling:
@@ -1709,7 +1729,8 @@ export const emitCall = (ctx: EmitContext, lines: string[], operation: CallOpera
             ? {
                 name: defineValue(ctx, operation.result),
                 representation:
-                  hostFunction.result === 'dynamic' ? resolvedRecordRefs(operation.result.representation) : operation.result.representation
+                  hostFunction.result === 'dynamic' ? resolvedRecordRefs(operation.result.representation) : operation.result.representation,
+                ...(renderHostPromiseResult === undefined ? {} : { render: (text: string) => renderHostPromiseResult(text) })
               }
             : null
       })
