@@ -649,7 +649,7 @@ export const operationConversionsOf = (
   inputs: readonly OperationConversionInput[],
   conversions: Pick<
     ConversionCensus,
-    'nodeFor' | 'fieldReadFor' | 'absentIndexReadFor' | 'callArgumentFor' | 'nativeBaseViewFor' | 'nativeMethodFor'
+    'nodeFor' | 'hostPromiseResultFor' | 'fieldReadFor' | 'absentIndexReadFor' | 'callArgumentFor' | 'nativeBaseViewFor' | 'nativeMethodFor'
   >
 ): readonly OperationConversion[] => {
   if (inputs.length === 0) return noOperationConversions
@@ -667,7 +667,7 @@ export const operationConversionsMatch = (
   actual: readonly OperationConversion[],
   conversions: Pick<
     ConversionCensus,
-    'nodeById' | 'nodeFor' | 'fieldReadFor' | 'absentIndexReadFor' | 'callArgumentFor' | 'nativeBaseViewFor' | 'nativeMethodFor'
+    'nodeById' | 'nodeFor' | 'hostPromiseResultFor' | 'fieldReadFor' | 'absentIndexReadFor' | 'callArgumentFor' | 'nativeBaseViewFor' | 'nativeMethodFor'
   >
 ): boolean =>
   expected.length === actual.length &&
