@@ -71,8 +71,10 @@ export const classifierDomainsOverlap = (left: ClassifierContract, right: Classi
   // include exact payloads, class instances, and record-discriminator objects;
   // treating them as disjoint would let a union choose an arbitrary arm.
   if (
-    (left.domain === 'host-promise-object' && domainMayContainHostPromise(right.domain)) ||
-    (right.domain === 'host-promise-object' && domainMayContainHostPromise(left.domain))
+    (left.domain === 'host-promise-object' &&
+      (domainMayContainHostPromise(right.domain) || right.callableDomain !== undefined)) ||
+    (right.domain === 'host-promise-object' &&
+      (domainMayContainHostPromise(left.domain) || left.callableDomain !== undefined))
   ) return true
   const rightMembers = domainMembersOf(right.domain)
   if (domainMembersOf(left.domain).some((member) => rightMembers.includes(member))) return true
