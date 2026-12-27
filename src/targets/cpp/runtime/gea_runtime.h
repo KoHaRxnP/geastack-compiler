@@ -50005,11 +50005,13 @@ inline bool adoptThenable(gea::Promise<gea::Value>& target, const gea::Value& th
 
 template <typename Target>
 bool adoptBoxedPromise(Target& target, const gea::Value& value) {
-  if (value.tag() != gea::Value::Tag::Object) return false;
-  for (const BoxedPromiseOps& ops : boxedPromiseOps()) {
-    if (ops.payloadType != value.payloadType()) continue;
-    ops.forward(value, target);
-    return true;
+  if (value.tag() != gea::Value::Tag::Object && value.tag() != gea::Value::Tag::Function) return false;
+  if (value.tag() == gea::Value::Tag::Object) {
+    for (const BoxedPromiseOps& ops : boxedPromiseOps()) {
+      if (ops.payloadType != value.payloadType()) continue;
+      ops.forward(value, target);
+      return true;
+    }
   }
   if constexpr (std::is_same_v<Target, gea::Promise<gea::Value>>) return adoptThenable(target, value);
   else return false;
