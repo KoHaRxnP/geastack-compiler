@@ -59,8 +59,14 @@ export const dynamicWrapperPlanOf = (
   hostPromiseNodeFor?: (source: Representation, target: Representation) => ConversionNode | null
 ): DynamicWrapperPlan | null => {
   if (source.kind !== 'dynamic' || source.reason === 'untyped-callable') return null
+  const carriesPromise = (value: Representation): boolean =>
+    value.kind === 'promise' ||
+    (value.kind === 'optional' && carriesPromise(value.payload)) ||
+    (value.kind === 'tagged-union' && value.arms.some((arm) => carriesPromise(arm.value)))
   const read = (value: Representation): ConversionNode | null => {
-    const conversion = (hostPromiseResult ? hostPromiseNodeFor?.(source, value) : null) ?? nodeFor(source, value)
+    const conversion = hostPromiseResult && carriesPromise(value)
+      ? hostPromiseNodeFor?.(source, value) ?? nodeFor(source, value)
+      : nodeFor(source, value)
     return recipeIsMaterializableWithoutPriorSourceGuard(conversion, resolve) ? conversion : null
   }
   if (target.kind === 'optional' && installed.kind === 'optional') {
